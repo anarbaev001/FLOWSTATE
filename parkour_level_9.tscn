@@ -1,0 +1,135 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://parkour_platform.tscn" id="1_platform"]
+[ext_resource type="Script" path="res://parkour_level.gd" id="2_course"]
+
+[sub_resource type="CylinderShape3D" id="GoalShape"]
+radius = 3.0
+height = 3.0
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.02, 0.05, 0.04, 1)
+sky_horizon_color = Color(0.35, 0.75, 0.3, 1)
+ground_bottom_color = Color(0.01, 0.03, 0.02, 1)
+ground_horizon_color = Color(0.2, 0.45, 0.18, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.75, 0.5, 1)
+ambient_light_energy = 0.85
+
+[node name="VortexAbyss" type="Node3D"]
+script = ExtResource("2_course")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Sunlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.55, 0.6, 0)
+light_energy = 1.5
+
+[node name="Platforms" type="Node3D" parent="."]
+
+[node name="Start" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0, 0, 0)
+dimensions = Vector3(6, 1, 6)
+platform_color = Color(0.07, 0.06, 0.25, 1)
+
+[node name="ToxicStep1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-3.5, 1.8, -10)
+dimensions = Vector3(2.0, 0.8, 2.0)
+platform_color = Color(0.42, 0.69, 0.3, 1)
+
+[node name="FadeToxic1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(3.5, 3.5, -21)
+dimensions = Vector3(1.8, 0.8, 1.8)
+platform_color = Color(0.73, 0.86, 0.35, 1)
+
+[node name="WallRunAbyss1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(5.2, 5.2, -33)
+dimensions = Vector3(0.5, 5.0, 9.0)
+platform_color = Color(0.13, 0.65, 0.7, 1)
+show_edge_glow = false
+
+[node name="MoveAbyss1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 6.5, -45)
+dimensions = Vector3(2.0, 0.8, 2.0)
+platform_color = Color(0.42, 0.69, 0.3, 1)
+
+[node name="WallRunAbyss2" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-3.2, 8.2, -57)
+dimensions = Vector3(0.5, 5.0, 9.0)
+platform_color = Color(0.13, 0.65, 0.7, 1)
+show_edge_glow = false
+
+[node name="DropMicro1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(3.0, 9.8, -69)
+dimensions = Vector3(1.8, 0.8, 1.8)
+platform_color = Color(0.73, 0.86, 0.35, 1)
+
+[node name="FadeToxic2" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.5, 11.5, -81)
+dimensions = Vector3(1.6, 0.8, 1.6)
+platform_color = Color(0.42, 0.69, 0.3, 1)
+
+[node name="SpeedAbyss" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.5, 11.8, -92)
+dimensions = Vector3(2.2, 0.8, 6.0)
+platform_color = Color(0.07, 0.06, 0.25, 1)
+
+[node name="BounceAbyss" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.5, 12.0, -104)
+dimensions = Vector3(2.6, 0.8, 2.6)
+platform_color = Color(0.98, 0.79, 0.14, 1)
+
+[node name="HighAbyssSpire" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(3.0, 18.5, -123)
+dimensions = Vector3(2.0, 0.8, 2.0)
+platform_color = Color(0.42, 0.69, 0.3, 1)
+
+[node name="WallRunAbyss3" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(4.8, 20.2, -136)
+dimensions = Vector3(0.5, 5.5, 10.0)
+platform_color = Color(0.13, 0.65, 0.7, 1)
+show_edge_glow = false
+
+[node name="FadeMoveAbyss" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.0, 22.0, -150)
+dimensions = Vector3(1.6, 0.8, 1.6)
+platform_color = Color(0.73, 0.86, 0.35, 1)
+
+[node name="MoveElevator3" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(3.5, 24.5, -165)
+dimensions = Vector3(1.8, 1.0, 1.8)
+platform_color = Color(0.42, 0.69, 0.3, 1)
+
+[node name="MicroPerch9A" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.0, 27.5, -180)
+dimensions = Vector3(1.5, 0.8, 1.5)
+platform_color = Color(0.73, 0.86, 0.35, 1)
+
+[node name="MicroPerch9B" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(2.0, 29.5, -195)
+dimensions = Vector3(1.4, 0.8, 1.4)
+platform_color = Color(0.42, 0.69, 0.3, 1)
+
+[node name="DoubleJumpApex" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 31.5, -211)
+dimensions = Vector3(2.0, 0.8, 2.0)
+platform_color = Color(0.73, 0.86, 0.35, 1)
+
+[node name="Finish" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 33.5, -228)
+dimensions = Vector3(6, 1, 6)
+platform_color = Color(0.07, 0.06, 0.25, 1)
+
+[node name="GoalArea" type="Area3D" parent="."]
+position = Vector3(0.0, 34.5, -228)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GoalArea"]
+shape = SubResource("GoalShape")

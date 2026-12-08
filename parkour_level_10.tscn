@@ -1,0 +1,146 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://parkour_platform.tscn" id="1_platform"]
+[ext_resource type="Script" path="res://parkour_level.gd" id="2_course"]
+
+[sub_resource type="CylinderShape3D" id="GoalShape"]
+radius = 3.0
+height = 3.0
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.01, 0.01, 0.04, 1)
+sky_horizon_color = Color(0.45, 0.35, 0.7, 1)
+ground_bottom_color = Color(0.005, 0.005, 0.02, 1)
+ground_horizon_color = Color(0.25, 0.18, 0.45, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.65, 0.85, 1)
+ambient_light_energy = 0.85
+
+[node name="ApexZenith" type="Node3D"]
+script = ExtResource("2_course")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Sunlight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.4, 0.75, 0)
+light_energy = 1.5
+
+[node name="Platforms" type="Node3D" parent="."]
+
+[node name="Start" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0, 0, 0)
+dimensions = Vector3(6, 1, 6)
+platform_color = Color(0.17, 0.17, 0.33, 1)
+
+[node name="SpeedLaunchApex" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 0.8, -10)
+dimensions = Vector3(2.2, 0.8, 8.0)
+platform_color = Color(0.29, 0.81, 0.98, 1)
+
+[node name="SlideArch1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 2.0, -10)
+dimensions = Vector3(3.0, 1.2, 0.7)
+platform_color = Color(1.0, 0.83, 0.16, 1)
+show_edge_glow = false
+
+[node name="MoveShuttle1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-4.5, 2.5, -23)
+dimensions = Vector3(2.0, 0.8, 2.0)
+platform_color = Color(0.44, 0.44, 0.83, 1)
+
+[node name="MoveShuttle2" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(4.5, 4.5, -36)
+dimensions = Vector3(1.8, 0.8, 1.8)
+platform_color = Color(0.04, 0.91, 0.51, 1)
+
+[node name="WallRunZenith1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(6.2, 6.5, -49)
+dimensions = Vector3(0.5, 5.0, 10.0)
+platform_color = Color(1.0, 0.83, 0.16, 1)
+show_edge_glow = false
+
+[node name="FadeGauntlet1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 8.2, -62)
+dimensions = Vector3(1.6, 0.8, 1.6)
+platform_color = Color(1.0, 0.37, 0.34, 1)
+
+[node name="FadeGauntlet2" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-3.5, 9.8, -74)
+dimensions = Vector3(1.5, 0.8, 1.5)
+platform_color = Color(1.0, 0.37, 0.34, 1)
+
+[node name="FadeGauntlet3" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(3.5, 11.5, -86)
+dimensions = Vector3(1.4, 0.8, 1.4)
+platform_color = Color(1.0, 0.37, 0.34, 1)
+
+[node name="DropPerchZenith" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 13.0, -98)
+dimensions = Vector3(2.0, 0.8, 2.0)
+platform_color = Color(0.04, 0.91, 0.51, 1)
+
+[node name="BounceZenith1" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 13.2, -110)
+dimensions = Vector3(2.4, 0.8, 2.4)
+platform_color = Color(1.0, 0.75, 0.28, 1)
+
+[node name="AerialBeamApex" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(4.0, 20.0, -129)
+dimensions = Vector3(1.2, 0.6, 9.0)
+platform_color = Color(0.97, 0.95, 0.89, 1)
+
+[node name="WallRunZenith2" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(5.6, 21.8, -143)
+dimensions = Vector3(0.5, 5.5, 10.0)
+platform_color = Color(0.34, 0.37, 0.81, 1)
+show_edge_glow = false
+
+[node name="WallRunZenith3" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.8, 23.5, -157)
+dimensions = Vector3(0.5, 5.5, 10.0)
+platform_color = Color(0.04, 0.91, 0.51, 1)
+show_edge_glow = false
+
+[node name="BounceZenith2" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(2.0, 24.2, -170)
+dimensions = Vector3(2.4, 0.8, 2.4)
+platform_color = Color(1.0, 0.75, 0.28, 1)
+
+[node name="MoveElevatorApex" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-3.0, 31.0, -189)
+dimensions = Vector3(1.8, 1.0, 1.8)
+platform_color = Color(0.44, 0.44, 0.83, 1)
+
+[node name="MicroApexA" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(2.5, 33.5, -204)
+dimensions = Vector3(1.4, 0.8, 1.4)
+platform_color = Color(1.0, 0.83, 0.16, 1)
+
+[node name="MicroApexB" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(-2.5, 35.5, -219)
+dimensions = Vector3(1.3, 0.8, 1.3)
+platform_color = Color(0.29, 0.81, 0.98, 1)
+
+[node name="FinalLeapOfFaith" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 37.0, -235)
+dimensions = Vector3(1.6, 0.8, 1.6)
+platform_color = Color(0.97, 0.95, 0.89, 1)
+
+[node name="ApexGoldenThrone" parent="Platforms" instance=ExtResource("1_platform")]
+position = Vector3(0.0, 39.0, -253)
+dimensions = Vector3(8, 1, 8)
+platform_color = Color(1.0, 0.83, 0.16, 1)
+
+[node name="GoalArea" type="Area3D" parent="."]
+position = Vector3(0.0, 40.0, -253)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GoalArea"]
+shape = SubResource("GoalShape")
