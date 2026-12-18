@@ -1,6 +1,8 @@
 @tool
 extends AnimatableBody3D
 
+const PBRTextures = preload("res://pbr_textures.gd")
+
 enum PlatformType { AUTO, STATIC, MOVING, FADING, DROP, BOUNCE, BOOST }
 
 @export var dimensions: Vector3 = Vector3(4.0, 1.0, 4.0):
@@ -45,7 +47,6 @@ func _ready() -> void:
 	sync_to_physics = true
 	_base_position = position
 	_determine_type()
-	_ensure_nodes()
 	_refresh()
 
 func _determine_type() -> void:
@@ -187,7 +188,7 @@ func _set_warning_color(warn: bool) -> void:
 			mat.emission = Color(0.95, 0.25, 0.15)
 			mat.emission_energy_multiplier = 1.8
 		else:
-			mat.albedo_color = platform_color.darkened(0.65)
+			mat.albedo_color = Color(0.75, 0.78, 0.82).lerp(platform_color.darkened(0.35), 0.55)
 			mat.emission_enabled = false
 
 func _ensure_nodes() -> void:
@@ -212,12 +213,41 @@ func _ensure_nodes() -> void:
 	# Clear old edge glows to refresh cleanly
 	for g in _glow_nodes:
 		if is_instance_valid(g):
+			if g.get_parent() == self:
+				remove_child(g)
 			g.queue_free()
 	_glow_nodes.clear()
 	
 	var old_edge: Node = get_node_or_null("EdgeGlow")
 	if old_edge != null:
+		remove_child(old_edge)
 		old_edge.queue_free()
+	
+	var old_girder: Node = get_node_or_null("UnderGirder")
+	if old_girder != null:
+		remove_child(old_girder)
+		old_girder.queue_free()
+	
+	# Structural recessed steel under-frame for architectural rooftop depth
+	if dimensions.y >= 0.5 and dimensions.x >= 1.2 and dimensions.z >= 1.2:
+		var girder := MeshInstance3D.new()
+		girder.name = "UnderGirder"
+		var gm := BoxMesh.new()
+		gm.size = Vector3(dimensions.x * 0.88, dimensions.y * 0.38, dimensions.z * 0.88)
+		girder.mesh = gm
+		girder.position = Vector3(0.0, -dimensions.y * 0.5 - gm.size.y * 0.48, 0.0)
+		var g_mat := StandardMaterial3D.new()
+		g_mat.albedo_color = Color(0.14, 0.16, 0.19)
+		g_mat.metallic = 0.72
+		g_mat.roughness = 0.42
+		g_mat.normal_enabled = true
+		g_mat.normal_texture = PBRTextures.get_concrete_normal()
+		g_mat.uv1_triplanar = true
+		girder.material_override = g_mat
+		add_child(girder)
+		_glow_nodes.append(girder)
+		if Engine.is_editor_hint() and get_tree().edited_scene_root:
+			girder.owner = get_tree().edited_scene_root
 	
 	if show_edge_glow:
 		_build_glow_trims()
@@ -235,11 +265,13 @@ func _build_glow_trims() -> void:
 	]
 	
 	var glow_mat: StandardMaterial3D = StandardMaterial3D.new()
-	var glow_col: Color = platform_color.lightened(0.2)
-	glow_mat.albedo_color = glow_col
+	var glow_col: Color = platform_color.lightened(0.15)
+	glow_mat.albedo_color = glow_col.darkened(0.15)
+	glow_mat.metallic = 0.72
+	glow_mat.roughness = 0.25
 	glow_mat.emission_enabled = true
 	glow_mat.emission = glow_col
-	glow_mat.emission_energy_multiplier = 2.2
+	glow_mat.emission_energy_multiplier = 1.45
 	
 	for cfg in edge_configs:
 		var edge_m: MeshInstance3D = MeshInstance3D.new()
@@ -266,9 +298,17 @@ func _refresh() -> void:
 	box_mesh.size = dimensions
 	
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = platform_color.darkened(0.65)
-	mat.roughness = 0.45
-	mat.metallic = 0.35
+	mat.albedo_color = Color(0.75, 0.78, 0.82).lerp(platform_color.darkened(0.35), 0.55)
+	mat.albedo_texture = PBRTextures.get_concrete_albedo()
+	mat.normal_enabled = true
+	mat.normal_texture = PBRTextures.get_concrete_normal()
+	mat.normal_scale = 0.85
+	mat.roughness = 0.85
+	mat.roughness_texture = PBRTextures.get_concrete_roughness()
+	mat.metallic = 0.18
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = false
+	mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
 	_visual.material_override = mat
 	
 	# Collision

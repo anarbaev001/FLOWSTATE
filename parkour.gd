@@ -1,5 +1,7 @@
 extends Node3D
 
+const ParkourSkins = preload("res://parkour_skins.gd")
+
 const LEVEL_SCENES: Array[String] = [
 	"res://parkour_level.tscn",
 	"res://parkour_level_2.tscn",
@@ -81,20 +83,18 @@ var spring_arm: SpringArm3D
 # Third Person ("3 Face" / 3rd Person Perspective) Mode & Character Model
 var is_third_person: bool = false
 var runner_avatar: Node3D
-var runner_torso: MeshInstance3D
-var runner_head: MeshInstance3D
-var runner_visor: MeshInstance3D
-var runner_thruster: MeshInstance3D
+var runner_torso: Node3D
+var runner_head: Node3D
 var runner_left_arm: Node3D
 var runner_right_arm: Node3D
 var runner_left_leg: Node3D
 var runner_right_leg: Node3D
 var run_anim_time: float = 0.0
 
-# First Person Right Hand ("1 Face" / Minecraft-style Right Arm)
+# First Person Right Hand ("1 Face" / Steampunk Brass Gauntlet Arm)
 var fp_hand_root: Node3D
 var fp_hand_mesh: Node3D
-var fp_hand_base_pos: Vector3 = Vector3(0.28, -0.24, -0.46)
+var fp_hand_base_pos: Vector3 = Vector3(0.30, -0.24, -0.45)
 var fp_hand_base_rot: Vector3 = Vector3(deg_to_rad(-14.0), deg_to_rad(-16.0), deg_to_rad(8.0))
 
 # Overlay UI
@@ -113,9 +113,14 @@ var speed_lines_overlay: Control
 var vignette_rect: ColorRect
 
 # Menus
+var home_root: Control
 var menu_panel: PanelContainer
+var home_hint_label: Label
 var victory_modal: PanelContainer
 var settings_modal: PanelContainer
+var home_backdrop: Node3D
+var home_camera: Camera3D
+var home_cam_time: float = 0.0
 
 # Game State
 var course_root: Node3D
@@ -153,10 +158,13 @@ var lowest_platform_y: float = -8.0
 # Time & Progression (0 checkpoints - respawn is always at course_start)
 var timer: float = 0.0
 var selected_level: int = 0
+var selected_skin: int = 0
+var home_tab: int = 0 # 0 = Courses, 1 = Skins
 var difficulty: int = 1
 var best_times: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var course_start: Vector3 = Vector3(0, 1.0, 3)
 var notification_timer: float = 0.0
+var home_hero_char: Node3D
 
 func _ready() -> void:
 	# Initialize procedural audio
@@ -178,8 +186,81 @@ func _ready() -> void:
 			remove_child(child)
 			child.queue_free()
 	
-	load_level_scene()
+	_build_home_backdrop()
+	unload_level_scene()
 	show_main_menu()
+
+func _build_home_backdrop() -> void:
+	home_backdrop = Node3D.new()
+	home_backdrop.name = "HomeBackdrop"
+	add_child(home_backdrop)
+	
+	home_camera = Camera3D.new()
+	home_camera.name = "HomeCamera"
+	home_camera.fov = 58.0
+	home_camera.position = Vector3(-4.5, 5.2, 6.0)
+	home_camera.rotation_degrees = Vector3(6.0, -16.0, 0.0)
+	home_backdrop.add_child(home_camera)
+	
+	# Minimalist brutalist architectural skyline silhouette on the right vista
+	var concrete_dark: StandardMaterial3D = StandardMaterial3D.new()
+	concrete_dark.albedo_color = Color(0.11, 0.13, 0.16)
+	concrete_dark.roughness = 0.72
+	concrete_dark.metallic = 0.1
+	
+	var concrete_light: StandardMaterial3D = StandardMaterial3D.new()
+	concrete_light.albedo_color = Color(0.84, 0.86, 0.89)
+	concrete_light.roughness = 0.55
+	
+	var coral_accent: StandardMaterial3D = StandardMaterial3D.new()
+	coral_accent.albedo_color = Color(1.0, 0.24, 0.14)
+	coral_accent.emission_enabled = true
+	coral_accent.emission = Color(1.0, 0.24, 0.14)
+	coral_accent.emission_energy_multiplier = 1.6
+	
+	var arch_specs: Array = [
+		[Vector3(10.5, -2.0, -24.0), Vector3(6.5, 16.0, 6.5), concrete_light],
+		[Vector3(18.5, -4.5, -31.0), Vector3(8.0, 21.0, 8.0), concrete_dark],
+		[Vector3(2.8, -5.0, -34.0), Vector3(5.0, 12.0, 5.0), concrete_dark],
+		[Vector3(13.0, -6.5, -16.0), Vector3(11.0, 4.5, 4.0), concrete_light],
+		[Vector3(10.5, 4.2, -20.72), Vector3(0.18, 3.2, 0.12), coral_accent],
+		[Vector3(-2.7, 3.7, 2.7), Vector3(2.2, 1.0, 2.2), concrete_dark],
+	]
+	for spec in arch_specs:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = spec[1]
+		mi.mesh = bm
+		mi.position = spec[0]
+		mi.material_override = spec[2]
+		home_backdrop.add_child(mi)
+	
+	# Showcase 3D Hero Character on Rooftop Plinth against the Moving Clouds
+	_rebuild_home_hero()
+
+func _rebuild_home_hero() -> void:
+	if home_backdrop == null:
+		return
+	if home_hero_char != null and is_instance_valid(home_hero_char):
+		home_backdrop.remove_child(home_hero_char)
+		home_hero_char.queue_free()
+	home_hero_char = ParkourSkins.build_skin_model(selected_skin)
+	home_hero_char.name = "HomeHeroCharacter"
+	home_hero_char.position = Vector3(-2.7, 4.2, 2.7)
+	home_hero_char.rotation_degrees.y = 158.0
+	home_backdrop.add_child(home_hero_char)
+
+func _process(delta: float) -> void:
+	if not started and home_backdrop != null and home_backdrop.visible and home_camera != null:
+		home_cam_time += delta
+		# Gentle editorial drift framing the right-hand skyline, character & moving cumulus clouds
+		home_camera.rotation_degrees.y = -16.0 + sin(home_cam_time * 0.14) * 3.0
+		home_camera.rotation_degrees.x = 6.0 + cos(home_cam_time * 0.11) * 1.2
+		if home_hero_char != null and is_instance_valid(home_hero_char):
+			if home_tab == 1:
+				home_hero_char.rotate_y(delta * 0.65)
+			else:
+				home_hero_char.rotation.y = lerp_angle(home_hero_char.rotation.y, deg_to_rad(158.0), delta * 6.0)
 
 func play_sfx(sfx_name: String, pitch: float = 1.0, vol: float = 1.0) -> void:
 	if audio_mgr != null:
@@ -199,6 +280,8 @@ func _input(event: InputEvent) -> void:
 			else:
 				if settings_modal.visible:
 					settings_modal.visible = false
+					if home_root != null:
+						home_root.visible = true
 					menu_panel.visible = true
 		elif event.keycode == KEY_H:
 			if started:
@@ -425,35 +508,35 @@ func _animate_runner_avatar(delta: float, horiz: Vector3, grounded: bool, sprint
 		return
 	
 	if is_sliding:
-		runner_avatar.position.y = -0.42
+		runner_avatar.position.y = -0.38
 		runner_avatar.rotation = Vector3.ZERO
-		runner_torso.rotation.x = -0.45
-		runner_left_leg.rotation.x = -1.25
-		runner_right_leg.rotation.x = 0.2
-		runner_left_arm.rotation.x = 0.3
-		runner_right_arm.rotation.x = -0.3
+		runner_torso.rotation.x = 0.45
+		runner_left_leg.rotation.x = 1.15
+		runner_right_leg.rotation.x = -0.25
+		runner_left_arm.rotation.x = -0.35
+		runner_right_arm.rotation.x = 0.35
 	elif is_wall_running:
 		runner_avatar.position.y = 0.0
 		runner_avatar.rotation.z = camera_roll * 1.6
 		runner_torso.rotation = Vector3.ZERO
 		runner_left_leg.rotation.x = -0.3
 		runner_right_leg.rotation.x = 0.3
-		runner_left_arm.rotation.x = 0.2
-		runner_right_arm.rotation.x = -0.2
+		runner_left_arm.rotation.x = 0.25
+		runner_right_arm.rotation.x = -0.25
 	elif not grounded:
 		runner_avatar.position.y = 0.0
 		runner_avatar.rotation.z = 0.0
-		runner_torso.rotation.x = 0.15
-		runner_left_leg.rotation.x = -0.4
-		runner_right_leg.rotation.x = 0.3
-		runner_left_arm.rotation.x = 0.5
-		runner_right_arm.rotation.x = 0.5
+		runner_torso.rotation.x = -0.14
+		runner_left_leg.rotation.x = 0.42
+		runner_right_leg.rotation.x = -0.32
+		runner_left_arm.rotation.x = -0.55
+		runner_right_arm.rotation.x = -0.55
 	elif horiz.length() > 1.2:
 		runner_avatar.position.y = 0.0
 		runner_avatar.rotation.z = 0.0
 		run_anim_time += delta * (14.0 if sprinting else 9.5)
 		var swing: float = sin(run_anim_time)
-		runner_torso.rotation.x = 0.16 if sprinting else 0.08
+		runner_torso.rotation.x = -0.16 if sprinting else -0.08
 		runner_left_leg.rotation.x = swing * 0.65
 		runner_right_leg.rotation.x = -swing * 0.65
 		runner_left_arm.rotation.x = -swing * 0.55
@@ -561,13 +644,61 @@ func find_wall_normal() -> Vector3:
 # Level Management (0 Checkpoints & 1 Finish Point)
 # ─────────────────────────────────────────────────────────────────────────────
 
+func unload_level_scene() -> void:
+	if goal_area != null and is_instance_valid(goal_area):
+		goal_area.monitoring = false
+	goal_area = null
+	
+	if course_root != null and is_instance_valid(course_root):
+		remove_child(course_root)
+		course_root.queue_free()
+	course_root = null
+	
+	for child in get_children():
+		if child is Node3D and child != player and child != home_backdrop and (child.name.begins_with("ParkourCourse") or child.has_node("GoalArea")):
+			remove_child(child)
+			child.queue_free()
+	
+	if player != null:
+		player.visible = false
+		player.velocity = Vector3.ZERO
+	if runner_avatar != null:
+		runner_avatar.visible = false
+	if fp_hand_root != null:
+		fp_hand_root.visible = false
+	if hud_root != null:
+		hud_root.visible = false
+	
+	if home_backdrop != null:
+		home_backdrop.visible = true
+		if home_camera != null:
+			home_camera.make_current()
+		if weather_mgr != null:
+			weather_mgr.apply_weather(selected_level, home_backdrop, null, audio_mgr)
+
 func load_level_scene() -> void:
+	# Disable old goal monitoring immediately to prevent spurious transition triggers
+	if goal_area != null and is_instance_valid(goal_area):
+		goal_area.monitoring = false
+	goal_area = null
+	
+	# Reset player position in tree & physics server before loading next level's GoalArea
+	if player != null:
+		player.position = Vector3(0.0, 1.5, 0.0)
+		player.velocity = Vector3.ZERO
+		if player.is_inside_tree():
+			player.force_update_transform()
+			PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
+	
 	# Remove any existing course nodes in children to guarantee exactly 1 course in the scene
 	for child in get_children():
-		if child is Node3D and child != player and (child.name.begins_with("ParkourCourse") or child.has_node("GoalArea") or child == course_root):
+		if child is Node3D and child != player and child != home_backdrop and (child.name.begins_with("ParkourCourse") or child.has_node("GoalArea") or child == course_root):
 			remove_child(child)
 			child.queue_free()
 	course_root = null
+	
+	if home_backdrop != null:
+		home_backdrop.visible = false
 	
 	var scene_res: PackedScene = load(LEVEL_SCENES[selected_level]) as PackedScene
 	course_root = scene_res.instantiate() as Node3D
@@ -597,6 +728,16 @@ func load_level_scene() -> void:
 		if start_plat != null:
 			course_start = start_plat.position + Vector3(0.0, 1.2, 0.0)
 	
+	if player != null:
+		player.position = course_start
+		player.velocity = Vector3.ZERO
+		if player.is_inside_tree():
+			player.force_update_transform()
+			PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
+		if player.is_inside_tree():
+			player.force_update_transform()
+			PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
+	
 	# Apply 4K dynamic weather preset for this level
 	if weather_mgr != null:
 		weather_mgr.apply_weather(selected_level, course_root, player, audio_mgr)
@@ -606,6 +747,9 @@ func respawn() -> void:
 	if player != null:
 		player.position = course_start
 		player.velocity = Vector3.ZERO
+		if player.is_inside_tree():
+			player.force_update_transform()
+			PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
 	is_mantling = false
 	is_sliding = false
 	slide_timer = 0.0
@@ -615,6 +759,12 @@ func respawn() -> void:
 func finish_course() -> void:
 	if not started:
 		return
+	# Guard against stale physics overlap during level transition / teleport
+	if timer < 0.4:
+		return
+	if goal_area != null and is_instance_valid(goal_area) and player != null and player.is_inside_tree():
+		if player.global_position.distance_to(goal_area.global_position) > 6.5:
+			return
 	started = false
 	play_sfx("finish", 1.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -675,185 +825,49 @@ func build_player() -> void:
 	add_child(player)
 
 func _build_runner_avatar() -> void:
-	runner_avatar = Node3D.new()
-	runner_avatar.name = "RunnerAvatar"
-	player.add_child(runner_avatar)
+	if runner_avatar != null and is_instance_valid(runner_avatar):
+		player.remove_child(runner_avatar)
+		runner_avatar.queue_free()
+	var model: Node3D = ParkourSkins.build_skin_model(selected_skin)
+	model.name = "RunnerAvatar"
+	player.add_child(model)
 	
-	var suit_mat: StandardMaterial3D = StandardMaterial3D.new()
-	suit_mat.albedo_color = Color("#1e272e")
-	suit_mat.roughness = 0.35
-	suit_mat.metallic = 0.4
-	
-	var neon_mat: StandardMaterial3D = StandardMaterial3D.new()
-	neon_mat.albedo_color = Color("#00d2d3")
-	neon_mat.emission_enabled = true
-	neon_mat.emission = Color("#00d2d3")
-	neon_mat.emission_energy_multiplier = 2.8
-	
-	# Torso
-	runner_torso = MeshInstance3D.new()
-	var torso_mesh: BoxMesh = BoxMesh.new()
-	torso_mesh.size = Vector3(0.44, 0.62, 0.26)
-	runner_torso.mesh = torso_mesh
-	runner_torso.position.y = 1.0
-	runner_torso.material_override = suit_mat
-	runner_avatar.add_child(runner_torso)
-	
-	# Chest neon stripe
-	var chest_strip: MeshInstance3D = MeshInstance3D.new()
-	var cs_mesh: BoxMesh = BoxMesh.new()
-	cs_mesh.size = Vector3(0.12, 0.4, 0.02)
-	chest_strip.mesh = cs_mesh
-	chest_strip.position = Vector3(0.0, 0.0, -0.135)
-	chest_strip.material_override = neon_mat
-	runner_torso.add_child(chest_strip)
-	
-	# Thruster backpack
-	runner_thruster = MeshInstance3D.new()
-	var pack_mesh: BoxMesh = BoxMesh.new()
-	pack_mesh.size = Vector3(0.28, 0.36, 0.14)
-	runner_thruster.mesh = pack_mesh
-	runner_thruster.position = Vector3(0.0, 0.05, 0.18)
-	runner_thruster.material_override = suit_mat
-	runner_torso.add_child(runner_thruster)
-	
-	var jet1: MeshInstance3D = MeshInstance3D.new()
-	var jet_m: BoxMesh = BoxMesh.new()
-	jet_m.size = Vector3(0.06, 0.1, 0.06)
-	jet1.mesh = jet_m
-	jet1.position = Vector3(-0.08, -0.16, 0.02)
-	jet1.material_override = neon_mat
-	runner_thruster.add_child(jet1)
-	
-	var jet2: MeshInstance3D = MeshInstance3D.new()
-	jet2.mesh = jet_m
-	jet2.position = Vector3(0.08, -0.16, 0.02)
-	jet2.material_override = neon_mat
-	runner_thruster.add_child(jet2)
-	
-	# Head
-	runner_head = MeshInstance3D.new()
-	var head_mesh: BoxMesh = BoxMesh.new()
-	head_mesh.size = Vector3(0.26, 0.28, 0.26)
-	runner_head.mesh = head_mesh
-	runner_head.position = Vector3(0.0, 1.46, 0.0)
-	runner_head.material_override = suit_mat
-	runner_avatar.add_child(runner_head)
-	
-	# Glowing Visor
-	runner_visor = MeshInstance3D.new()
-	var visor_mesh: BoxMesh = BoxMesh.new()
-	visor_mesh.size = Vector3(0.24, 0.1, 0.08)
-	runner_visor.mesh = visor_mesh
-	runner_visor.position = Vector3(0.0, 0.02, -0.12)
-	runner_visor.material_override = neon_mat
-	runner_head.add_child(runner_visor)
-	
-	# Left Arm
-	runner_left_arm = Node3D.new()
-	runner_left_arm.position = Vector3(-0.28, 1.25, 0.0)
-	var l_arm_m: MeshInstance3D = MeshInstance3D.new()
-	var arm_mesh: BoxMesh = BoxMesh.new()
-	arm_mesh.size = Vector3(0.12, 0.52, 0.14)
-	l_arm_m.mesh = arm_mesh
-	l_arm_m.position.y = -0.22
-	l_arm_m.material_override = suit_mat
-	runner_left_arm.add_child(l_arm_m)
-	runner_avatar.add_child(runner_left_arm)
-	
-	# Right Arm
-	runner_right_arm = Node3D.new()
-	runner_right_arm.position = Vector3(0.28, 1.25, 0.0)
-	var r_arm_m: MeshInstance3D = MeshInstance3D.new()
-	r_arm_m.mesh = arm_mesh
-	r_arm_m.position.y = -0.22
-	r_arm_m.material_override = suit_mat
-	runner_right_arm.add_child(r_arm_m)
-	runner_avatar.add_child(runner_right_arm)
-	
-	# Left Leg
-	runner_left_leg = Node3D.new()
-	runner_left_leg.position = Vector3(-0.14, 0.68, 0.0)
-	var l_leg_m: MeshInstance3D = MeshInstance3D.new()
-	var leg_mesh: BoxMesh = BoxMesh.new()
-	leg_mesh.size = Vector3(0.14, 0.62, 0.16)
-	l_leg_m.mesh = leg_mesh
-	l_leg_m.position.y = -0.28
-	l_leg_m.material_override = suit_mat
-	runner_left_leg.add_child(l_leg_m)
-	runner_avatar.add_child(runner_left_leg)
-	
-	# Right Leg
-	runner_right_leg = Node3D.new()
-	runner_right_leg.position = Vector3(0.14, 0.68, 0.0)
-	var r_leg_m: MeshInstance3D = MeshInstance3D.new()
-	r_leg_m.mesh = leg_mesh
-	r_leg_m.position.y = -0.28
-	r_leg_m.material_override = suit_mat
-	runner_right_leg.add_child(r_leg_m)
-	runner_avatar.add_child(runner_right_leg)
+	runner_avatar = model
+	if model.has_meta("torso_pivot"):
+		runner_torso = model.get_meta("torso_pivot") as Node3D
+		runner_head = model.get_meta("head_pivot") as Node3D
+		runner_left_arm = model.get_meta("left_arm_pivot") as Node3D
+		runner_right_arm = model.get_meta("right_arm_pivot") as Node3D
+		runner_left_leg = model.get_meta("left_leg_pivot") as Node3D
+		runner_right_leg = model.get_meta("right_leg_pivot") as Node3D
+	else:
+		runner_torso = model.get("torso_pivot") as Node3D
+		runner_head = model.get("head_pivot") as Node3D
+		runner_left_arm = model.get("left_arm_pivot") as Node3D
+		runner_right_arm = model.get("right_arm_pivot") as Node3D
+		runner_left_leg = model.get("left_leg_pivot") as Node3D
+		runner_right_leg = model.get("right_leg_pivot") as Node3D
 
 func _build_fp_hand() -> void:
-	fp_hand_root = Node3D.new()
-	fp_hand_root.name = "FPHandRoot"
-	camera.add_child(fp_hand_root)
+	if fp_hand_root == null:
+		fp_hand_root = Node3D.new()
+		fp_hand_root.name = "FPHandRoot"
+		camera.add_child(fp_hand_root)
+		
+		fp_hand_mesh = Node3D.new()
+		fp_hand_mesh.name = "FPHandMesh"
+		fp_hand_mesh.position = fp_hand_base_pos
+		fp_hand_mesh.rotation = fp_hand_base_rot
+		fp_hand_root.add_child(fp_hand_mesh)
 	
-	fp_hand_mesh = Node3D.new()
-	fp_hand_mesh.name = "FPHandMesh"
-	fp_hand_mesh.position = fp_hand_base_pos
-	fp_hand_mesh.rotation = fp_hand_base_rot
-	fp_hand_root.add_child(fp_hand_mesh)
-	
-	var suit_mat: StandardMaterial3D = StandardMaterial3D.new()
-	suit_mat.albedo_color = Color("#1e272e")
-	suit_mat.roughness = 0.35
-	suit_mat.metallic = 0.4
-	
-	var neon_mat: StandardMaterial3D = StandardMaterial3D.new()
-	neon_mat.albedo_color = Color("#00d2d3")
-	neon_mat.emission_enabled = true
-	neon_mat.emission = Color("#00d2d3")
-	neon_mat.emission_energy_multiplier = 2.8
-	
-	var glove_mat: StandardMaterial3D = StandardMaterial3D.new()
-	glove_mat.albedo_color = Color("#2d3436")
-	glove_mat.roughness = 0.5
-	
-	# Blocky Forearm / Sleeve (Minecraft style cuboid)
-	var arm_box: MeshInstance3D = MeshInstance3D.new()
-	var arm_m: BoxMesh = BoxMesh.new()
-	arm_m.size = Vector3(0.095, 0.095, 0.28)
-	arm_box.mesh = arm_m
-	arm_box.position = Vector3(0.0, 0.0, 0.08)
-	arm_box.material_override = suit_mat
-	fp_hand_mesh.add_child(arm_box)
-	
-	# Wrist Glowing Neon Cuff
-	var cuff: MeshInstance3D = MeshInstance3D.new()
-	var cuff_m: BoxMesh = BoxMesh.new()
-	cuff_m.size = Vector3(0.102, 0.102, 0.035)
-	cuff.mesh = cuff_m
-	cuff.position = Vector3(0.0, 0.0, -0.06)
-	cuff.material_override = neon_mat
-	fp_hand_mesh.add_child(cuff)
-	
-	# Hand / Glove block (extending forward like Minecraft)
-	var hand_box: MeshInstance3D = MeshInstance3D.new()
-	var hand_m: BoxMesh = BoxMesh.new()
-	hand_m.size = Vector3(0.088, 0.088, 0.12)
-	hand_box.mesh = hand_m
-	hand_box.position = Vector3(0.0, 0.0, -0.135)
-	hand_box.material_override = glove_mat
-	fp_hand_mesh.add_child(hand_box)
-	
-	# Knuckle / Hand Neon Accent Strip
-	var hand_accent: MeshInstance3D = MeshInstance3D.new()
-	var acc_m: BoxMesh = BoxMesh.new()
-	acc_m.size = Vector3(0.092, 0.02, 0.06)
-	hand_accent.mesh = acc_m
-	hand_accent.position = Vector3(0.0, 0.036, -0.14)
-	hand_accent.material_override = neon_mat
-	fp_hand_mesh.add_child(hand_accent)
+	ParkourSkins.build_fp_arm(selected_skin, fp_hand_mesh)
+
+func rebuild_player_skin() -> void:
+	_rebuild_home_hero()
+	if player != null:
+		_build_runner_avatar()
+		_build_fp_hand()
+		apply_camera_mode()
 
 func _animate_fp_hand(delta: float, horiz: Vector3, grounded: bool, sprinting: bool) -> void:
 	if fp_hand_mesh == null:
@@ -905,9 +919,9 @@ func _animate_fp_hand(delta: float, horiz: Vector3, grounded: bool, sprinting: b
 
 func apply_camera_mode() -> void:
 	if runner_avatar != null:
-		runner_avatar.visible = is_third_person
+		runner_avatar.visible = started and is_third_person
 	if fp_hand_root != null:
-		fp_hand_root.visible = not is_third_person
+		fp_hand_root.visible = started and (not is_third_person)
 	if spring_arm != null:
 		if is_third_person:
 			spring_arm.spring_length = 3.3
@@ -917,6 +931,8 @@ func apply_camera_mode() -> void:
 			spring_arm.position = Vector3(0.0, 0.1, 0.0)
 	if camera != null:
 		camera.position = Vector3.ZERO
+		if started:
+			camera.make_current()
 
 func toggle_camera_mode() -> void:
 	is_third_person = not is_third_person
@@ -945,8 +961,11 @@ func build_hud() -> void:
 	hud_root.add_child(top_box)
 	
 	hud_home_btn = Button.new()
-	hud_home_btn.text = "⌂ ДОМОЙ [H]" if current_language == "RU" else "⌂ HOME [H]"
-	hud_home_btn.custom_minimum_size = Vector2(110, 32)
+	hud_home_btn.text = "ДОМОЙ  [H]" if current_language == "RU" else "HOME  [H]"
+	hud_home_btn.custom_minimum_size = Vector2(104, 30)
+	hud_home_btn.focus_mode = Control.FOCUS_NONE
+	_apply_flat_btn_style(hud_home_btn, Color(0.05, 0.06, 0.08, 0.72), Color(0.14, 0.16, 0.20, 0.9), Color(1, 1, 1, 0.18), Color("#f5f7fa"))
+	hud_home_btn.add_theme_font_size_override("font_size", 12)
 	hud_home_btn.pressed.connect(func() -> void:
 		return_to_home()
 	)
@@ -1023,19 +1042,72 @@ func build_hud() -> void:
 	notification_label.visible = false
 	hud_root.add_child(notification_label)
 	
-	# Main Menu Panel
+	# Dedicated Asymmetric Editorial Home Screen (Left-Rail over Live Skyline & 4K Clouds)
+	home_root = Control.new()
+	home_root.name = "HomeScreen"
+	home_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(home_root)
+	
+	# Smooth horizontal directional scrim: deep slate on left, completely open sky on right
+	var grad: Gradient = Gradient.new()
+	grad.colors = PackedColorArray([
+		Color(0.035, 0.045, 0.065, 0.90),
+		Color(0.035, 0.045, 0.065, 0.62),
+		Color(0.035, 0.045, 0.065, 0.0)
+	])
+	grad.offsets = PackedFloat32Array([0.0, 0.38, 0.80])
+	var grad_tex: GradientTexture2D = GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.width = 512
+	grad_tex.height = 4
+	grad_tex.fill_from = Vector2(0.0, 0.5)
+	grad_tex.fill_to = Vector2(1.0, 0.5)
+	
+	var home_scrim: TextureRect = TextureRect.new()
+	home_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	home_scrim.texture = grad_tex
+	home_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	home_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	home_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	home_root.add_child(home_scrim)
+	
+	var home_margin: MarginContainer = MarginContainer.new()
+	home_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	home_margin.add_theme_constant_override("margin_left", 56)
+	home_margin.add_theme_constant_override("margin_top", 28)
+	home_margin.add_theme_constant_override("margin_bottom", 26)
+	home_margin.add_theme_constant_override("margin_right", 48)
+	home_root.add_child(home_margin)
+	
+	# Borderless Left Editorial Container
 	menu_panel = PanelContainer.new()
-	menu_panel.set_anchors_preset(Control.PRESET_CENTER)
-	menu_panel.position = Vector2(-290, -250)
-	menu_panel.custom_minimum_size = Vector2(580, 500)
-	_apply_glass_style(menu_panel)
-	overlay.add_child(menu_panel)
+	menu_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	menu_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	menu_panel.custom_minimum_size = Vector2(430, 0)
+	var empty_style: StyleBoxEmpty = StyleBoxEmpty.new()
+	menu_panel.add_theme_stylebox_override("panel", empty_style)
+	home_margin.add_child(menu_panel)
+	
+	# Subtle bottom-right keybind whisper
+	home_hint_label = Label.new()
+	home_hint_label.anchor_left = 1.0
+	home_hint_label.anchor_right = 1.0
+	home_hint_label.anchor_top = 1.0
+	home_hint_label.anchor_bottom = 1.0
+	home_hint_label.offset_left = -640
+	home_hint_label.offset_right = -44
+	home_hint_label.offset_top = -36
+	home_hint_label.offset_bottom = -14
+	home_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	home_hint_label.add_theme_font_size_override("font_size", 11)
+	home_hint_label.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98, 0.72))
+	home_root.add_child(home_hint_label)
 	
 	# Victory Modal
 	victory_modal = PanelContainer.new()
 	victory_modal.set_anchors_preset(Control.PRESET_CENTER)
-	victory_modal.position = Vector2(-260, -210)
-	victory_modal.custom_minimum_size = Vector2(520, 420)
+	victory_modal.position = Vector2(-240, -200)
+	victory_modal.custom_minimum_size = Vector2(480, 380)
 	_apply_glass_style(victory_modal)
 	victory_modal.visible = false
 	overlay.add_child(victory_modal)
@@ -1043,23 +1115,48 @@ func build_hud() -> void:
 	# Settings Modal
 	settings_modal = PanelContainer.new()
 	settings_modal.set_anchors_preset(Control.PRESET_CENTER)
-	settings_modal.position = Vector2(-250, -220)
-	settings_modal.custom_minimum_size = Vector2(500, 440)
+	settings_modal.position = Vector2(-240, -220)
+	settings_modal.custom_minimum_size = Vector2(480, 440)
 	_apply_glass_style(settings_modal)
 	settings_modal.visible = false
 	overlay.add_child(settings_modal)
 
 func _apply_glass_style(panel: PanelContainer) -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.035, 0.065, 0.09, 0.94)
-	style.border_color = Color("#00d2d3")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(14)
-	style.content_margin_left = 24
-	style.content_margin_right = 24
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
+	style.bg_color = Color(0.045, 0.055, 0.072, 0.96)
+	style.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	style.set_border_width_all(1)
+	style.border_width_top = 3
+	style.set_corner_radius_all(2)
+	style.content_margin_left = 28
+	style.content_margin_right = 28
+	style.content_margin_top = 24
+	style.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", style)
+
+func _apply_flat_btn_style(btn: Button, bg: Color, hover_bg: Color, border_col: Color, text_col: Color, left_accent_w: int = 0) -> void:
+	var norm: StyleBoxFlat = StyleBoxFlat.new()
+	norm.bg_color = bg
+	norm.border_color = border_col
+	norm.set_border_width_all(1 if border_col.a > 0.01 else 0)
+	if left_accent_w > 0:
+		norm.border_width_left = left_accent_w
+	norm.set_corner_radius_all(2)
+	norm.content_margin_left = 14
+	norm.content_margin_right = 14
+	norm.content_margin_top = 6
+	norm.content_margin_bottom = 6
+	
+	var hov: StyleBoxFlat = norm.duplicate() as StyleBoxFlat
+	hov.bg_color = hover_bg
+	
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", hov)
+	btn.add_theme_stylebox_override("focus", hov)
+	btn.add_theme_color_override("font_color", text_col)
+	btn.add_theme_color_override("font_hover_color", text_col)
+	btn.add_theme_color_override("font_pressed_color", text_col)
 
 func update_hud_display(horiz_spd: float) -> void:
 	var kmh: int = roundi(horiz_spd * 3.6)
@@ -1099,7 +1196,7 @@ func update_hud_display(horiz_spd: float) -> void:
 		split_label.add_theme_color_override("font_color", Color("#8395a7"))
 	
 	if hud_home_btn != null:
-		hud_home_btn.text = "⌂ ДОМОЙ [H]" if current_language == "RU" else "⌂ HOME [H]"
+		hud_home_btn.text = "ДОМОЙ  [H]" if current_language == "RU" else "HOME  [H]"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Menus & Screens
@@ -1109,105 +1206,217 @@ func show_main_menu() -> void:
 	started = false
 	is_paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if home_root != null:
+		home_root.visible = true
 	menu_panel.visible = true
 	victory_modal.visible = false
 	settings_modal.visible = false
 	hud_root.visible = false
+	
+	if home_hint_label != null:
+		if current_language == "RU":
+			home_hint_label.text = "WASD БЕГ   /   SHIFT СПРИНТ   /   SPACE ПРЫЖОК   /   CTRL ПОДКАТ   /   E ЗАЦЕП   /   V ВИД   /   H ДОМОЙ"
+		else:
+			home_hint_label.text = "WASD MOVE   /   SHIFT SPRINT   /   SPACE JUMP   /   CTRL SLIDE   /   E MANTLE   /   V CAMERA   /   H HOME"
 	
 	for child in menu_panel.get_children():
 		child.queue_free()
 	
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	menu_panel.add_child(col)
 	
-	# Header with Title and Language Toggle
-	var top_row: HBoxContainer = HBoxContainer.new()
-	col.add_child(top_row)
+	# Top Editorial Brand Header
+	var kicker_row: HBoxContainer = HBoxContainer.new()
+	kicker_row.add_theme_constant_override("separation", 8)
+	col.add_child(kicker_row)
 	
-	var title: Label = Label.new()
-	title.text = "FLOWSTATE // НА ПРЕДЕЛЕ" if current_language == "RU" else "FLOWSTATE // PARKOUR"
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color("#00d2d3"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(title)
+	var cleared_cnt: int = 0
+	for bt in best_times:
+		if bt > 0.0:
+			cleared_cnt += 1
+	
+	var kicker: Label = Label.new()
+	kicker.text = ("СКОРОСТНОЙ ПАРКУР  //  ПРОЙДЕНО %d ИЗ %d" if current_language == "RU" else "PARKOUR TIME TRIAL  //  %d OF %d CLEARED") % [cleared_cnt, LEVEL_SCENES.size()]
+	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kicker.add_theme_font_size_override("font_size", 11)
+	kicker.add_theme_color_override("font_color", Color("#8e9bad"))
+	kicker_row.add_child(kicker)
 	
 	var lang_btn: Button = Button.new()
-	lang_btn.text = "RU / EN"
-	lang_btn.custom_minimum_size = Vector2(70, 32)
+	lang_btn.text = "EN" if current_language == "RU" else "RU"
+	lang_btn.custom_minimum_size = Vector2(36, 22)
+	lang_btn.add_theme_font_size_override("font_size", 11)
+	_apply_flat_btn_style(lang_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.14), Color("#dce3ec"))
 	lang_btn.pressed.connect(func() -> void:
 		play_sfx("click")
 		current_language = "EN" if current_language == "RU" else "RU"
 		show_main_menu()
 	)
-	top_row.add_child(lang_btn)
+	kicker_row.add_child(lang_btn)
 	
-	var sub: Label = Label.new()
-	sub.text = "10 УРОВНЕЙ ВОЗРАСТАЮЩЕЙ СЛОЖНОСТИ  •  0 ЧЕКПОИНТОВ  •  РЕЖИМ 3-ГО ЛИЦА" if current_language == "RU" else "10 ESCALATING HARDCORE LEVELS  •  0 CHECKPOINTS  •  3RD PERSON MODE"
-	sub.add_theme_font_size_override("font_size", 12)
-	sub.add_theme_color_override("font_color", Color("#8395a7"))
-	col.add_child(sub)
+	var title: Label = Label.new()
+	title.text = "FLOWSTATE"
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color("#f5f7fa"))
+	col.add_child(title)
 	
-	# Level Browser Row
-	var level_row: HBoxContainer = HBoxContainer.new()
-	var prev_btn: Button = Button.new()
-	prev_btn.text = "◀"
-	prev_btn.custom_minimum_size = Vector2(44, 40)
-	prev_btn.pressed.connect(func() -> void:
+	# Editorial Section Navigation Tabs: COURSES | SKINS
+	var tab_row: HBoxContainer = HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 6)
+	col.add_child(tab_row)
+	
+	var tab_courses_btn: Button = Button.new()
+	tab_courses_btn.text = "ТРАССЫ  (10)" if current_language == "RU" else "COURSES  (10)"
+	tab_courses_btn.custom_minimum_size = Vector2(120, 28)
+	tab_courses_btn.add_theme_font_size_override("font_size", 12)
+	if home_tab == 0:
+		_apply_flat_btn_style(tab_courses_btn, Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.16), Color("#ff3e24"), Color("#ffffff"), 3)
+	else:
+		_apply_flat_btn_style(tab_courses_btn, Color(0, 0, 0, 0), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.12), Color("#8e9bad"), 0)
+	tab_courses_btn.pressed.connect(func() -> void:
 		play_sfx("click")
-		selected_level = (selected_level - 1 + LEVEL_SCENES.size()) % LEVEL_SCENES.size()
-		load_level_scene()
+		home_tab = 0
 		show_main_menu()
 	)
-	level_row.add_child(prev_btn)
+	tab_row.add_child(tab_courses_btn)
 	
-	var lvl_name: String = LEVEL_NAMES_RU[selected_level] if current_language == "RU" else LEVEL_NAMES_EN[selected_level]
-	var level_lbl: Button = Button.new()
-	level_lbl.text = "%d / %d  —  %s" % [selected_level + 1, LEVEL_SCENES.size(), lvl_name]
-	level_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_lbl.custom_minimum_size.y = 40
-	level_lbl.pressed.connect(func() -> void:
+	var tab_skins_btn: Button = Button.new()
+	tab_skins_btn.text = ("СКИНЫ  (%d)" if current_language == "RU" else "SKINS  (%d)") % ParkourSkins.SKIN_DEFS.size()
+	tab_skins_btn.custom_minimum_size = Vector2(120, 28)
+	tab_skins_btn.add_theme_font_size_override("font_size", 12)
+	if home_tab == 1:
+		_apply_flat_btn_style(tab_skins_btn, Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.16), Color("#ff3e24"), Color("#ffffff"), 3)
+	else:
+		_apply_flat_btn_style(tab_skins_btn, Color(0, 0, 0, 0), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.12), Color("#8e9bad"), 0)
+	tab_skins_btn.pressed.connect(func() -> void:
 		play_sfx("click")
-		selected_level = (selected_level + 1) % LEVEL_SCENES.size()
-		load_level_scene()
+		home_tab = 1
 		show_main_menu()
 	)
-	level_row.add_child(level_lbl)
+	tab_row.add_child(tab_skins_btn)
 	
-	var next_btn: Button = Button.new()
-	next_btn.text = "▶"
-	next_btn.custom_minimum_size = Vector2(44, 40)
-	next_btn.pressed.connect(func() -> void:
-		play_sfx("click")
-		selected_level = (selected_level + 1) % LEVEL_SCENES.size()
-		load_level_scene()
-		show_main_menu()
-	)
-	level_row.add_child(next_btn)
-	col.add_child(level_row)
+	var rule1: ColorRect = ColorRect.new()
+	rule1.custom_minimum_size = Vector2(0, 1)
+	rule1.color = Color(1.0, 1.0, 1.0, 0.15)
+	col.add_child(rule1)
 	
-	# Level notes & Medals info
-	var note_text: String = LEVEL_NOTES_RU[selected_level] if current_language == "RU" else LEVEL_NOTES_EN[selected_level]
-	var best_t: float = best_times[selected_level]
-	var medal_str: String = _get_medal_string(selected_level, best_t)
-	var w_name: String = WeatherSystem.get_weather_name(selected_level, current_language)
-	var note_lbl: Label = Label.new()
-	note_lbl.text = "⛅ %s\n%s\n%s" % [w_name, note_text, medal_str]
-	note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note_lbl.add_theme_font_size_override("font_size", 13)
-	note_lbl.add_theme_color_override("font_color", Color("#c8d6e5"))
-	col.add_child(note_lbl)
+	if home_tab == 0:
+		# Frameless Vertical Course List (01 .. 10)
+		var course_list: VBoxContainer = VBoxContainer.new()
+		course_list.add_theme_constant_override("separation", 2)
+		col.add_child(course_list)
+		
+		for i in range(LEVEL_SCENES.size()):
+			var is_sel: bool = (i == selected_level)
+			var raw_name: String = (LEVEL_NAMES_RU[i] if current_language == "RU" else LEVEL_NAMES_EN[i])
+			var short_name: String = raw_name.split(". ")[1].to_upper()
+			var bt: float = best_times[i]
+			var rec_tag: String = "--"
+			if bt > 0.0:
+				var g_tag: String = "GOLD" if bt <= LEVEL_MEDALS_GOLD[i] else ("SILVER" if bt <= LEVEL_MEDALS_SILVER[i] else ("BRONZE" if bt <= LEVEL_MEDALS_BRONZE[i] else "CLEAR"))
+				rec_tag = "%.2fs [%s]" % [bt, g_tag]
+			
+			var row_btn: Button = Button.new()
+			row_btn.custom_minimum_size = Vector2(420, 26)
+			row_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			row_btn.text = "%02d   %s    (%s)" % [i + 1, short_name, rec_tag] if bt > 0.0 else "%02d   %s" % [i + 1, short_name]
+			row_btn.add_theme_font_size_override("font_size", 13 if is_sel else 12)
+			if is_sel:
+				_apply_flat_btn_style(row_btn, Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.16), Color("#ff3e24"), Color("#ffffff"), 4)
+			else:
+				_apply_flat_btn_style(row_btn, Color(0, 0, 0, 0), Color(1, 1, 1, 0.07), Color(0, 0, 0, 0), Color("#98a5b5"), 0)
+			var idx: int = i
+			row_btn.pressed.connect(func() -> void:
+				play_sfx("click")
+				selected_level = idx
+				if home_backdrop != null and weather_mgr != null:
+					weather_mgr.apply_weather(selected_level, home_backdrop, null, audio_mgr)
+				show_main_menu()
+			)
+			course_list.add_child(row_btn)
+		
+		var rule2: ColorRect = ColorRect.new()
+		rule2.custom_minimum_size = Vector2(0, 1)
+		rule2.color = Color(1.0, 1.0, 1.0, 0.15)
+		col.add_child(rule2)
+		
+		# Selected Course Editorial Meta Readout
+		var w_name: String = WeatherSystem.get_weather_name(selected_level, current_language)
+		var note_text: String = LEVEL_NOTES_RU[selected_level] if current_language == "RU" else LEVEL_NOTES_EN[selected_level]
+		var weather_lbl: Label = Label.new()
+		weather_lbl.text = "%s  —  %s" % [w_name, note_text]
+		weather_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		weather_lbl.add_theme_font_size_override("font_size", 12)
+		weather_lbl.add_theme_color_override("font_color", Color("#c4ceda"))
+		col.add_child(weather_lbl)
+		
+		var medal_lbl: Label = Label.new()
+		medal_lbl.text = _get_medal_string(selected_level, best_times[selected_level])
+		medal_lbl.add_theme_font_size_override("font_size", 11)
+		medal_lbl.add_theme_color_override("font_color", Color("#d8b057"))
+		col.add_child(medal_lbl)
+	else:
+		# SKINS ARMORY SECTION (11 3D Models with Live Preview)
+		var skin_list: VBoxContainer = VBoxContainer.new()
+		skin_list.add_theme_constant_override("separation", 2)
+		col.add_child(skin_list)
+		
+		for s_i in range(ParkourSkins.SKIN_DEFS.size()):
+			var s_def: Dictionary = ParkourSkins.SKIN_DEFS[s_i]
+			var is_sel_s: bool = (s_i == selected_skin)
+			var s_name: String = s_def["name_ru"] if current_language == "RU" else s_def["name_en"]
+			
+			var s_btn: Button = Button.new()
+			s_btn.custom_minimum_size = Vector2(420, 24)
+			s_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			s_btn.text = "%02d   %s" % [s_i + 1, s_name]
+			s_btn.add_theme_font_size_override("font_size", 12 if is_sel_s else 11)
+			if is_sel_s:
+				_apply_flat_btn_style(s_btn, Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.16), Color("#ff3e24"), Color("#ffffff"), 4)
+			else:
+				_apply_flat_btn_style(s_btn, Color(0, 0, 0, 0), Color(1, 1, 1, 0.07), Color(0, 0, 0, 0), Color("#98a5b5"), 0)
+			var pick_idx: int = s_i
+			s_btn.pressed.connect(func() -> void:
+				play_sfx("click")
+				selected_skin = pick_idx
+				rebuild_player_skin()
+				show_main_menu()
+			)
+			skin_list.add_child(s_btn)
+		
+		var rule_s: ColorRect = ColorRect.new()
+		rule_s.custom_minimum_size = Vector2(0, 1)
+		rule_s.color = Color(1.0, 1.0, 1.0, 0.15)
+		col.add_child(rule_s)
+		
+		var active_skin: Dictionary = ParkourSkins.SKIN_DEFS[selected_skin]
+		var s_desc: Label = Label.new()
+		s_desc.text = active_skin["desc_ru"] if current_language == "RU" else active_skin["desc_en"]
+		s_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		s_desc.add_theme_font_size_override("font_size", 12)
+		s_desc.add_theme_color_override("font_color", Color("#c4ceda"))
+		col.add_child(s_desc)
+		
+		var view_tip: Label = Label.new()
+		view_tip.text = "Нажмите V в игре для 3-го лица (полный 3D скин)" if current_language == "RU" else "Press V in-game for 3rd person view to see your full 3D model"
+		view_tip.add_theme_font_size_override("font_size", 11)
+		view_tip.add_theme_color_override("font_color", Color("#d8b057"))
+		col.add_child(view_tip)
 	
-	# Mode Selection: Difficulty & Camera Mode ("3 Face")
+	# Mode & Settings Strip
 	var mode_row: HBoxContainer = HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 10)
+	mode_row.add_theme_constant_override("separation", 8)
 	col.add_child(mode_row)
 	
 	var diff_btn: Button = Button.new()
 	var d_name: String = DIFFICULTY_NAMES_RU[difficulty] if current_language == "RU" else DIFFICULTY_NAMES_EN[difficulty]
-	diff_btn.text = ("СЛОЖНОСТЬ: " if current_language == "RU" else "DIFFICULTY: ") + d_name
+	diff_btn.text = d_name
 	diff_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	diff_btn.custom_minimum_size.y = 38
+	diff_btn.custom_minimum_size.y = 34
+	diff_btn.add_theme_font_size_override("font_size", 12)
+	_apply_flat_btn_style(diff_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.16), Color("#e6edf5"))
 	diff_btn.pressed.connect(func() -> void:
 		play_sfx("click")
 		difficulty = (difficulty + 1) % 3
@@ -1216,52 +1425,46 @@ func show_main_menu() -> void:
 	mode_row.add_child(diff_btn)
 	
 	var view_mode_btn: Button = Button.new()
-	var v_name: String = "3-Е ЛИЦО (3RD PERSON)" if is_third_person else "1-Е ЛИЦО (1ST PERSON)"
-	view_mode_btn.text = ("ВИД: " if current_language == "RU" else "VIEW: ") + v_name
+	var v_name: String = ("3-Е ЛИЦО" if is_third_person else "1-Е ЛИЦО") if current_language == "RU" else ("3RD PERSON" if is_third_person else "1ST PERSON")
+	view_mode_btn.text = v_name
 	view_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view_mode_btn.custom_minimum_size.y = 38
+	view_mode_btn.custom_minimum_size.y = 34
+	view_mode_btn.add_theme_font_size_override("font_size", 12)
+	_apply_flat_btn_style(view_mode_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.16), Color("#e6edf5"))
 	view_mode_btn.pressed.connect(func() -> void:
 		toggle_camera_mode()
 		show_main_menu()
 	)
 	mode_row.add_child(view_mode_btn)
 	
-	var diff_desc: Label = Label.new()
-	diff_desc.text = DIFFICULTY_DESCS_RU[difficulty] if current_language == "RU" else DIFFICULTY_DESCS_EN[difficulty]
-	diff_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	diff_desc.add_theme_font_size_override("font_size", 12)
-	diff_desc.add_theme_color_override("font_color", Color("#8395a7"))
-	col.add_child(diff_desc)
+	var set_top_btn: Button = Button.new()
+	set_top_btn.text = "НАСТРОЙКИ" if current_language == "RU" else "SETTINGS"
+	set_top_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	set_top_btn.custom_minimum_size.y = 34
+	set_top_btn.add_theme_font_size_override("font_size", 12)
+	_apply_flat_btn_style(set_top_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.16), Color("#e6edf5"))
+	set_top_btn.pressed.connect(show_settings_modal)
+	mode_row.add_child(set_top_btn)
 	
-	# Controls Cheat Sheet
-	var ctrl_lbl: Label = Label.new()
-	if current_language == "RU":
-		ctrl_lbl.text = "WASD бег  •  Мышь обзор  •  SHIFT ускорение\nПРОБЕЛ прыжок / двойной  •  CTRL подкат\nE подтягивание  •  V вид (3-е лицо)  •  H домой  •  R рестарт  •  ESC пауза"
-	else:
-		ctrl_lbl.text = "WASD move  •  Mouse look  •  SHIFT sprint\nSPACE jump / double jump  •  CTRL slide\nE mantle  •  V view (3rd person)  •  H home  •  R restart  •  ESC pause"
-	ctrl_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ctrl_lbl.add_theme_font_size_override("font_size", 12)
-	ctrl_lbl.add_theme_color_override("font_color", Color("#ff9f1a"))
-	col.add_child(ctrl_lbl)
-	
-	# Buttons Row: Start & Settings
-	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 10)
-	col.add_child(btn_row)
-	
+	# High-Contrast Sharp Launch Button
 	var start_btn: Button = Button.new()
-	start_btn.text = "НАЧАТЬ ЗАБЕГ" if current_language == "RU" else "START RUN"
-	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	start_btn.text = ("НАЧАТЬ ТРАССУ %02d  >" if current_language == "RU" else "PLAY COURSE %02d  >") % (selected_level + 1)
 	start_btn.custom_minimum_size.y = 48
-	start_btn.add_theme_font_size_override("font_size", 18)
+	start_btn.add_theme_font_size_override("font_size", 16)
+	var play_norm: StyleBoxFlat = StyleBoxFlat.new()
+	play_norm.bg_color = Color("#f5f7fa")
+	play_norm.set_corner_radius_all(2)
+	var play_hov: StyleBoxFlat = StyleBoxFlat.new()
+	play_hov.bg_color = Color("#ff3e24")
+	play_hov.set_corner_radius_all(2)
+	start_btn.add_theme_stylebox_override("normal", play_norm)
+	start_btn.add_theme_stylebox_override("hover", play_hov)
+	start_btn.add_theme_stylebox_override("pressed", play_hov)
+	start_btn.add_theme_color_override("font_color", Color("#0b0e14"))
+	start_btn.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	start_btn.add_theme_color_override("font_pressed_color", Color("#ffffff"))
 	start_btn.pressed.connect(begin_run)
-	btn_row.add_child(start_btn)
-	
-	var set_btn: Button = Button.new()
-	set_btn.text = "⚙ НАСТРОЙКИ" if current_language == "RU" else "⚙ SETTINGS"
-	set_btn.custom_minimum_size = Vector2(140, 48)
-	set_btn.pressed.connect(show_settings_modal)
-	btn_row.add_child(set_btn)
+	col.add_child(start_btn)
 
 func _get_medal_string(lvl_idx: int, best_t: float) -> String:
 	var g: float = LEVEL_MEDALS_GOLD[lvl_idx]
@@ -1269,12 +1472,20 @@ func _get_medal_string(lvl_idx: int, best_t: float) -> String:
 	var b: float = LEVEL_MEDALS_BRONZE[lvl_idx]
 	var cur_str: String = "РЕКОРД: --" if current_language == "RU" else "BEST: --"
 	if best_t > 0.0:
-		var medal: String = "🥇 ЗОЛОТО" if best_t <= g else ("🥈 СЕРЕБРО" if best_t <= s else ("🥉 БРОНЗА" if best_t <= b else "✓"))
-		cur_str = ("РЕКОРД: %.2fs [%s]" if current_language == "RU" else "BEST: %.2fs [%s]") % [best_t, medal]
-	return "%s  |  🥇 %.1fs  🥈 %.1fs  🥉 %.1fs" % [cur_str, g, s, b]
+		var medal: String = "ЗОЛОТО" if current_language == "RU" else "GOLD"
+		if best_t > b:
+			medal = "ЗАЧЕТ" if current_language == "RU" else "CLEAR"
+		elif best_t > s:
+			medal = "БРОНЗА" if current_language == "RU" else "BRONZE"
+		elif best_t > g:
+			medal = "СЕРЕБРО" if current_language == "RU" else "SILVER"
+		cur_str = ("РЕКОРД: %.2fs (%s)" if current_language == "RU" else "BEST: %.2fs (%s)") % [best_t, medal]
+	return "%s   |   GOLD %.1fs   SILVER %.1fs   BRONZE %.1fs" % [cur_str, g, s, b]
 
 func show_settings_modal() -> void:
 	play_sfx("click")
+	if home_root != null:
+		home_root.visible = false
 	menu_panel.visible = false
 	settings_modal.visible = true
 	
@@ -1286,17 +1497,18 @@ func show_settings_modal() -> void:
 	settings_modal.add_child(col)
 	
 	var title: Label = Label.new()
-	title.text = ("ПАУЗА // НАСТРОЙКИ" if current_language == "RU" else "PAUSE // SETTINGS") if started else ("НАСТРОЙКИ ИГРЫ" if current_language == "RU" else "GAME SETTINGS")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color("#00d2d3"))
+	title.text = ("ПАУЗА  //  НАСТРОЙКИ" if current_language == "RU" else "PAUSE  //  SETTINGS") if started else ("НАСТРОЙКИ" if current_language == "RU" else "SETTINGS")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color("#f5f7fa"))
 	col.add_child(title)
 	
 	# Camera View Mode Toggle Button
 	var cam_view_btn: Button = Button.new()
 	var v_text: String = "3-Е ЛИЦО (3RD PERSON)" if is_third_person else "1-Е ЛИЦО (1ST PERSON)"
 	cam_view_btn.text = ("РЕЖИМ КАМЕРЫ: " if current_language == "RU" else "CAMERA MODE: ") + v_text
-	cam_view_btn.custom_minimum_size.y = 40
+	cam_view_btn.custom_minimum_size.y = 38
+	_apply_flat_btn_style(cam_view_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.16), Color("#f5f7fa"))
 	cam_view_btn.pressed.connect(func() -> void:
 		toggle_camera_mode()
 		show_settings_modal()
@@ -1366,8 +1578,10 @@ func show_settings_modal() -> void:
 	
 	if started:
 		var resume_btn: Button = Button.new()
-		resume_btn.text = "ПРОДОЛЖИТЬ ИГРУ ▶" if current_language == "RU" else "RESUME RUN ▶"
-		resume_btn.custom_minimum_size.y = 44
+		resume_btn.text = "ПРОДОЛЖИТЬ" if current_language == "RU" else "RESUME RUN"
+		resume_btn.custom_minimum_size.y = 42
+		_apply_flat_btn_style(resume_btn, Color("#f5f7fa"), Color("#ff3e24"), Color(0, 0, 0, 0), Color("#0b0e14"))
+		resume_btn.add_theme_color_override("font_hover_color", Color("#ffffff"))
 		resume_btn.pressed.connect(func() -> void:
 			play_sfx("click")
 			toggle_pause()
@@ -1375,16 +1589,18 @@ func show_settings_modal() -> void:
 		col.add_child(resume_btn)
 		
 		var home_btn: Button = Button.new()
-		home_btn.text = "⌂ В ГЛАВНОЕ МЕНЮ (ДОМОЙ)" if current_language == "RU" else "⌂ BACK TO HOME"
-		home_btn.custom_minimum_size.y = 44
+		home_btn.text = "ВЫЙТИ В МЕНЮ (ДОМОЙ)" if current_language == "RU" else "RETURN TO HOME"
+		home_btn.custom_minimum_size.y = 40
+		_apply_flat_btn_style(home_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.16), Color("#f5f7fa"))
 		home_btn.pressed.connect(func() -> void:
 			return_to_home()
 		)
 		col.add_child(home_btn)
 	else:
 		var back_btn: Button = Button.new()
-		back_btn.text = "⌂ В ГЛАВНОЕ МЕНЮ (ДОМОЙ)" if current_language == "RU" else "⌂ BACK TO HOME"
-		back_btn.custom_minimum_size.y = 42
+		back_btn.text = "НАЗАД В МЕНЮ" if current_language == "RU" else "BACK TO HOME"
+		back_btn.custom_minimum_size.y = 40
+		_apply_flat_btn_style(back_btn, Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.18), Color("#f5f7fa"))
 		back_btn.pressed.connect(func() -> void:
 			play_sfx("click")
 			settings_modal.visible = false
@@ -1404,39 +1620,42 @@ func show_victory_screen(time_taken: float, is_record: bool) -> void:
 	victory_modal.add_child(col)
 	
 	var title: Label = Label.new()
-	title.text = "УРОВЕНЬ ПРОЙДЕН!" if current_language == "RU" else "COURSE COMPLETE!"
+	title.text = "УРОВЕНЬ ПРОЙДЕН" if current_language == "RU" else "COURSE COMPLETE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color("#1dd1a1"))
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("#f5f7fa"))
 	col.add_child(title)
 	
 	var gold: float = LEVEL_MEDALS_GOLD[selected_level]
 	var silver: float = LEVEL_MEDALS_SILVER[selected_level]
 	var bronze: float = LEVEL_MEDALS_BRONZE[selected_level]
 	
-	var medal_str: String = "🥇 ЗОЛОТОЙ КУБОК!" if time_taken <= gold else ("🥈 СЕРЕБРЯНАЯ МЕДАЛЬ!" if time_taken <= silver else ("🥉 БРОНЗОВАЯ МЕДАЛЬ!" if time_taken <= bronze else "ЗАЧЁТ!"))
+	var medal_str: String = "GOLD" if time_taken <= gold else ("SILVER" if time_taken <= silver else ("BRONZE" if time_taken <= bronze else "CLEARED"))
+	if current_language == "RU":
+		medal_str = "ЗОЛОТОЙ РЕКОРД" if time_taken <= gold else ("СЕРЕБРО" if time_taken <= silver else ("БРОНЗА" if time_taken <= bronze else "ЗАЧЁТ"))
 	var medal_lbl: Label = Label.new()
 	medal_lbl.text = medal_str
 	medal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	medal_lbl.add_theme_font_size_override("font_size", 22)
-	medal_lbl.add_theme_color_override("font_color", Color("#ffc048"))
+	medal_lbl.add_theme_font_size_override("font_size", 18)
+	medal_lbl.add_theme_color_override("font_color", Color("#d8b057"))
 	col.add_child(medal_lbl)
 	
 	var time_lbl: Label = Label.new()
-	time_lbl.text = ("ВРЕМЯ: %.2f сек
-РЕКОРД: %.2f сек" if current_language == "RU" else "TIME: %.2f s
-BEST: %.2f s") % [time_taken, best_times[selected_level]]
+	time_lbl.text = ("ВРЕМЯ: %.2fs   |   РЕКОРД: %.2fs" if current_language == "RU" else "TIME: %.2fs   |   BEST: %.2fs") % [time_taken, best_times[selected_level]]
 	if is_record:
 		time_lbl.text += ("
-★ НОВЫЙ РЕКОРД ТРАССЫ! ★" if current_language == "RU" else "
-★ NEW PERSONAL BEST! ★")
+НОВЫЙ РЕКОРД ТРАССЫ" if current_language == "RU" else "
+NEW PERSONAL BEST")
 	time_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	time_lbl.add_theme_font_size_override("font_size", 16)
+	time_lbl.add_theme_font_size_override("font_size", 15)
+	time_lbl.add_theme_color_override("font_color", Color("#c8d6e5"))
 	col.add_child(time_lbl)
 	
 	var next_btn: Button = Button.new()
-	next_btn.text = "СЛЕДУЮЩИЙ УРОВЕНЬ ▶" if current_language == "RU" else "NEXT LEVEL ▶"
+	next_btn.text = "СЛЕДУЮЩИЙ УРОВЕНЬ  >" if current_language == "RU" else "NEXT COURSE  >"
 	next_btn.custom_minimum_size.y = 44
+	_apply_flat_btn_style(next_btn, Color("#f5f7fa"), Color("#ff3e24"), Color(0, 0, 0, 0), Color("#0b0e14"))
+	next_btn.add_theme_color_override("font_hover_color", Color("#ffffff"))
 	next_btn.pressed.connect(func() -> void:
 		play_sfx("click")
 		selected_level = (selected_level + 1) % LEVEL_SCENES.size()
@@ -1446,8 +1665,9 @@ BEST: %.2f s") % [time_taken, best_times[selected_level]]
 	col.add_child(next_btn)
 	
 	var retry_btn: Button = Button.new()
-	retry_btn.text = "ПОВТОРИТЬ ЗАНОВО" if current_language == "RU" else "RETRY"
+	retry_btn.text = "ПОВТОРИТЬ" if current_language == "RU" else "RETRY"
 	retry_btn.custom_minimum_size.y = 38
+	_apply_flat_btn_style(retry_btn, Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.16), Color("#f5f7fa"))
 	retry_btn.pressed.connect(func() -> void:
 		play_sfx("click")
 		begin_run()
@@ -1455,8 +1675,9 @@ BEST: %.2f s") % [time_taken, best_times[selected_level]]
 	col.add_child(retry_btn)
 	
 	var menu_btn: Button = Button.new()
-	menu_btn.text = "⌂ В ГЛАВНОЕ МЕНЮ (ДОМОЙ)" if current_language == "RU" else "⌂ BACK TO HOME"
+	menu_btn.text = "ДОМОЙ" if current_language == "RU" else "HOME"
 	menu_btn.custom_minimum_size.y = 38
+	_apply_flat_btn_style(menu_btn, Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.12), Color("#a6b4c4"))
 	menu_btn.pressed.connect(func() -> void:
 		return_to_home()
 	)
@@ -1473,11 +1694,17 @@ func toggle_pause() -> void:
 
 func begin_run() -> void:
 	play_sfx("click")
+	if home_backdrop != null:
+		home_backdrop.visible = false
 	if course_root == null or not is_instance_valid(course_root):
 		load_level_scene()
 	
 	started = true
 	is_paused = false
+	if player != null:
+		player.visible = true
+	apply_camera_mode()
+	if home_root != null: home_root.visible = false
 	if menu_panel != null: menu_panel.visible = false
 	if victory_modal != null: victory_modal.visible = false
 	if settings_modal != null: settings_modal.visible = false
@@ -1488,6 +1715,9 @@ func begin_run() -> void:
 	if player != null:
 		player.position = course_start
 		player.velocity = Vector3.ZERO
+		if player.is_inside_tree():
+			player.force_update_transform()
+			PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
 	timer = 0.0
 	coyote_time = 0.0
 	jump_buffer = 0.0
@@ -1503,7 +1733,8 @@ func return_to_home() -> void:
 	play_sfx("click")
 	started = false
 	is_paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if settings_modal != null: settings_modal.visible = false
 	if victory_modal != null: victory_modal.visible = false
-	load_level_scene()
+	unload_level_scene()
 	show_main_menu()

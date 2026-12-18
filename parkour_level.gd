@@ -103,7 +103,9 @@ func _setup_goal_beacon() -> void:
 		goal_beacon.add_child(_goal_ring)
 
 func _on_goal_entered(body: Node3D) -> void:
+	if not is_inside_tree():
+		return
 	if body.is_in_group("runner"):
 		var game: Node = get_tree().current_scene
-		if game != null and game.has_method("finish_course"):
+		if game != null and game.get("course_root") == self and game.has_method("finish_course"):
 			game.call("finish_course")
